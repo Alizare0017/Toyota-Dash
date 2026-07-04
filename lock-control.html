@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>کنترل قفل مرکزی</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0c0f;
+    --panel:#12151a;
+    --panel-raised:#171b21;
+    --line:#232830;
+    --amber:#ff9f1c;
+    --amber-dim:#8a5a10;
+    --amber-glow: rgba(255,159,28,0.35);
+    --text:#e9e7e1;
+    --text-dim:#767b82;
+    --green:#3ecf8e;
+    --green-glow: rgba(62,207,142,0.35);
+    --red:#ff5c5c;
+    --red-glow: rgba(255,92,92,0.35);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0; height:100%;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Rajdhani',sans-serif;
+    overflow-x:hidden;
+  }
+  body{
+    display:flex; align-items:center; justify-content:center;
+    min-height:100vh;
+    padding:24px;
+    background-image:
+      radial-gradient(circle at 50% -10%, rgba(255,159,28,0.08), transparent 60%);
+  }
+
+  .console{
+    width:100%; max-width:380px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:22px 20px 18px;
+    box-shadow: 0 30px 60px -20px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.02);
+    position:relative;
+  }
+
+  /* --- Header --- */
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    letter-spacing:.14em;
+    color:var(--text-dim);
+    text-transform:uppercase;
+    margin:0 0 2px;
+  }
+  h1{
+    font-size:20px; font-weight:700; letter-spacing:.02em;
+    margin:0 0 18px;
+  }
+
+  /* --- Status strip --- */
+  .status{
+    display:flex; align-items:center; gap:10px;
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:12px 14px;
+    margin-bottom:20px;
+  }
+  .dot-wrap{ position:relative; width:12px; height:12px; flex:none; }
+  .dot{
+    width:12px; height:12px; border-radius:50%;
+    background:var(--text-dim);
+    transition: background .3s;
+  }
+  .dot::after{
+    content:''; position:absolute; inset:-6px; border-radius:50%;
+    opacity:0; transition: opacity .3s;
+  }
+  .status.connected .dot{ background:var(--green); }
+  .status.connected .dot::after{ background:var(--green-glow); opacity:1; animation: pulse 2s infinite; }
+  .status.connecting .dot{ background:var(--amber); }
+  .status.connecting .dot::after{ background:var(--amber-glow); opacity:1; animation: pulse 1s infinite; }
+  .status.error .dot{ background:var(--red); }
+  .status.error .dot::after{ background:var(--red-glow); opacity:1; }
+
+  @keyframes pulse{
+    0%{ transform:scale(1); opacity:.9; }
+    70%{ transform:scale(2.4); opacity:0; }
+    100%{ transform:scale(2.4); opacity:0; }
+  }
+
+  .status-text{ flex:1; min-width:0; }
+  .status-label{ font-size:14px; font-weight:600; line-height:1.3; }
+  .status-sub{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10.5px; color:var(--text-dim);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    direction:ltr; text-align:left;
+  }
+
+  .connect-btn{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px; letter-spacing:.05em;
+    background:none; border:1px solid var(--line);
+    color:var(--text-dim);
+    padding:7px 12px; border-radius:9px;
+    cursor:pointer; transition:.2s;
+  }
+  .connect-btn:hover{ border-color:var(--amber-dim); color:var(--amber); }
+  .connect-btn:active{ transform: scale(.96); }
+
+  /* --- Buttons --- */
+  .controls{
+    display:grid; grid-template-columns:1fr 1fr; gap:12px;
+    margin-bottom:18px;
+  }
+  .ctrl-btn{
+    position:relative;
+    border:1px solid var(--line);
+    background:var(--panel-raised);
+    border-radius:16px;
+    padding:22px 8px 16px;
+    display:flex; flex-direction:column; align-items:center; gap:10px;
+    cursor:pointer;
+    transition: transform .12s, border-color .2s, background .2s;
+    color:var(--text);
+    font-family:'Rajdhani',sans-serif;
+  }
+  .ctrl-btn:disabled{ opacity:.35; cursor:not-allowed; }
+  .ctrl-btn:not(:disabled):active{ transform: scale(.95); }
+
+  .ctrl-btn .icon{ width:34px; height:34px; }
+  .ctrl-btn .icon svg{ width:100%; height:100%; display:block; }
+  .ctrl-btn .label{ font-size:15px; font-weight:700; letter-spacing:.03em; }
+  .ctrl-btn .hint{ font-family:'JetBrains Mono',monospace; font-size:10px; color:var(--text-dim); }
+
+  #btnLock:not(:disabled):hover{ border-color:#8a3030; }
+  #btnLock .icon{ color:var(--text-dim); }
+  #btnLock.fired{ border-color:var(--red); background:linear-gradient(180deg, rgba(255,92,92,.14), transparent); }
+  #btnLock.fired .icon{ color:var(--red); }
+
+  #btnUnlock:not(:disabled):hover{ border-color:#2e7a58; }
+  #btnUnlock .icon{ color:var(--text-dim); }
+  #btnUnlock.fired{ border-color:var(--green); background:linear-gradient(180deg, rgba(62,207,142,.14), transparent); }
+  #btnUnlock.fired .icon{ color:var(--green); }
+
+  /* --- Log --- */
+  .log-head{
+    display:flex; justify-content:space-between; align-items:baseline;
+    margin-bottom:6px;
+  }
+  .log-head .eyebrow{ margin:0; }
+  .log{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px; line-height:1.7;
+    background:#0d0f13;
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:10px 12px;
+    height:96px;
+    overflow-y:auto;
+    color:var(--text-dim);
+    direction:ltr; text-align:left;
+  }
+  .log div{ white-space:pre-wrap; word-break:break-all; }
+  .log .t{ color:#4c5057; }
+  .log .ok{ color:var(--green); }
+  .log .er{ color:var(--red); }
+  .log .in{ color:var(--amber); }
+
+  .footnote{
+    margin-top:14px;
+    font-size:10.5px; color:var(--text-dim);
+    text-align:center; line-height:1.6;
+  }
+</style>
+</head>
+<body>
+
+<div class="console">
+  <p class="eyebrow">ESP32 · BLE UART</p>
+  <h1>کنترل قفل مرکزی</h1>
+
+  <div class="status" id="statusBar">
+    <div class="dot-wrap"><div class="dot" id="statusDot"></div></div>
+    <div class="status-text">
+      <div class="status-label" id="statusLabel">وصل نیست</div>
+      <div class="status-sub" id="statusSub">Toyota_Smart_Dash</div>
+    </div>
+    <button class="connect-btn" id="connectBtn">اتصال</button>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl-btn" id="btnLock" disabled>
+      <span class="icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4.5" y="10.5" width="15" height="10" rx="2"/>
+          <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/>
+        </svg>
+      </span>
+      <span class="label">قفل</span>
+      <span class="hint">SEND · L</span>
+    </button>
+
+    <button class="ctrl-btn" id="btnUnlock" disabled>
+      <span class="icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4.5" y="10.5" width="15" height="10" rx="2"/>
+          <path d="M8 10.5V7a4 4 0 0 1 7.5-2"/>
+        </svg>
+      </span>
+      <span class="label">باز کردن</span>
+      <span class="hint">SEND · U</span>
+    </button>
+  </div>
+
+  <div class="log-head">
+    <p class="eyebrow">Log</p>
+  </div>
+  <div class="log" id="log"><div class="t">// آماده به‌کار — منتظر اتصال</div></div>
+
+  <p class="footnote">Web Bluetooth فقط روی HTTPS (یا localhost) در Chrome/Edge کار می‌کند.<br>Safari/iOS پشتیبانی نمی‌کند.</p>
+</div>
+
+<script>
+  const SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+  const CHAR_UUID     = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+  const DEVICE_NAME   = 'Toyota_Smart_Dash';
+
+  const statusBar   = document.getElementById('statusBar');
+  const statusLabel = document.getElementById('statusLabel');
+  const statusSub   = document.getElementById('statusSub');
+  const connectBtn  = document.getElementById('connectBtn');
+  const btnLock     = document.getElementById('btnLock');
+  const btnUnlock   = document.getElementById('btnUnlock');
+  const logEl       = document.getElementById('log');
+
+  let device = null;
+  let characteristic = null;
+
+  function log(msg, cls){
+    const line = document.createElement('div');
+    const time = new Date().toLocaleTimeString('en-GB');
+    line.innerHTML = `<span class="t">[${time}]</span> ` + (cls ? `<span class="${cls}">${msg}</span>` : msg);
+    logEl.appendChild(line);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function setStatus(state, label, sub){
+    statusBar.classList.remove('connected','connecting','error');
+    if(state) statusBar.classList.add(state);
+    statusLabel.textContent = label;
+    if(sub !== undefined) statusSub.textContent = sub;
+  }
+
+  function setConnectedUI(isConnected){
+    btnLock.disabled = !isConnected;
+    btnUnlock.disabled = !isConnected;
+    connectBtn.textContent = isConnected ? 'قطع اتصال' : 'اتصال';
+  }
+
+  async function toggleConnection(){
+    if(characteristic){
+      device?.gatt?.disconnect();
+      return;
+    }
+    if(!navigator.bluetooth){
+      setStatus('error', 'این مرورگر پشتیبانی نمی‌کند');
+      log('navigator.bluetooth در دسترس نیست (نیاز به Chrome/Edge روی HTTPS)', 'er');
+      return;
+    }
+    try{
+      setStatus('connecting', 'در حال جست‌وجو...');
+      log('در حال اسکن دستگاه...', 'in');
+
+      device = await navigator.bluetooth.requestDevice({
+        filters: [{ services: [SERVICE_UUID] }],
+        optionalServices: [SERVICE_UUID]
+      });
+
+      device.addEventListener('gattserverdisconnected', onDisconnected);
+
+      setStatus('connecting', 'در حال اتصال...');
+      log(`دستگاه پیدا شد: ${device.name || DEVICE_NAME}`, 'ok');
+
+      const server = await device.gatt.connect();
+      const service = await server.getPrimaryService(SERVICE_UUID);
+      characteristic = await service.getCharacteristic(CHAR_UUID);
+
+      setStatus('connected', 'متصل', device.name || DEVICE_NAME);
+      setConnectedUI(true);
+      log('اتصال برقرار شد ✓', 'ok');
+
+    }catch(err){
+      setStatus('error', 'اتصال ناموفق');
+      log('خطا: ' + err.message, 'er');
+      characteristic = null;
+      setConnectedUI(false);
+    }
+  }
+
+  function onDisconnected(){
+    characteristic = null;
+    setStatus(null, 'وصل نیست', DEVICE_NAME);
+    setConnectedUI(false);
+    log('اتصال قطع شد', 'er');
+  }
+
+  async function sendCommand(cmd, btnEl){
+    if(!characteristic) return;
+    try{
+      await characteristic.writeValue(new TextEncoder().encode(cmd));
+      log(`ارسال شد → "${cmd}"`, 'ok');
+      btnEl.classList.add('fired');
+      if(navigator.vibrate) navigator.vibrate(40);
+      setTimeout(()=> btnEl.classList.remove('fired'), 900);
+    }catch(err){
+      log('خطای ارسال: ' + err.message, 'er');
+    }
+  }
+
+  connectBtn.addEventListener('click', toggleConnection);
+  btnLock.addEventListener('click', () => sendCommand('L', btnLock));
+  btnUnlock.addEventListener('click', () => sendCommand('U', btnUnlock));
+</script>
+</body>
+</html>
